@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1422">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Robot Navigation System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0a0e1a;
+    color: #c0d4ed;
+    user-select: none;
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; flex-direction: column; height: 100vh; overflow: hidden; }
+  .screen.active { display: flex; }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    background: #0f1422;
+    padding: 10px 18px 6px;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+  }
+  .status-bar .time { font-size: 12px; font-weight: 600; color: #c0d4ed; }
+  .status-bar .icons { display: flex; gap: 6px; align-items: center; }
+  .status-bar .icons span { font-size: 12px; color: #8fa3c0; }
+
+  /* ── TOP BAR ── */
+  .top-bar {
+    padding: 14px 18px 16px;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .top-bar.blue-theme { background: linear-gradient(135deg, #0d2a4e, #0f3a6b); border-bottom: 1px solid #1a4a8a; }
+  .top-bar.green-theme { background: linear-gradient(135deg, #0a1e12, #0d2c18); border-bottom: 1px solid #1a5030; }
+  .top-bar .title { font-size: 17px; font-weight: 600; color: #e0efff; }
+  .top-bar .subtitle { font-size: 11px; color: #5a8ab0; margin-top: 2px; }
+  .top-bar .badge {
+    background: #1a4a8a; border: 1px solid #2a6abf; border-radius: 20px;
+    padding: 4px 10px; font-size: 10px; color: #64b0f4; font-weight: 600;
+  }
+  .top-bar .badge.green { background: #0f2a18; border-color: #1a5030; color: #5dca85; }
+  .back-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: #0f2a18; border: 1px solid #1a4a28;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; color: #5dca85; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .back-btn:active { background: #1a4a28; }
+
+  /* ── SCROLL BODY ── */
+  .body-scroll { flex: 1; overflow-y: auto; padding: 14px 14px 80px; -webkit-overflow-scrolling: touch; }
+  .body-scroll::-webkit-scrollbar { display: none; }
+
+  /* ── CARDS ── */
+  .card {
+    background: #161c2e;
+    border: 0.5px solid #1e2d4a;
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .card-header {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 12px; padding-bottom: 10px;
+    border-bottom: 0.5px solid #1e2d4a;
+  }
+  .card-icon {
+    width: 32px; height: 32px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; font-size: 15px;
+    flex-shrink: 0;
+  }
+  .icon-blue { background: #0d2a4e; }
+  .icon-green { background: #0f2010; }
+  .icon-purple { background: #1a0f30; }
+  .icon-amber { background: #201408; }
+  .card-label { font-size: 14px; font-weight: 600; color: #c0d4ed; }
+  .card-sublabel { font-size: 11px; color: #3a5a7a; margin-top: 2px; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    width: 100%; border-radius: 12px; padding: 12px 14px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: all 0.15s; border: none; outline: none;
+  }
+  .btn:active { transform: scale(0.97); }
+
+  .btn-blue {
+    background: #0d2f58; border: 1px solid #1a5090; color: #64b0f4;
+  }
+  .btn-blue:active { background: #1a3f6a; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #185FA5, #0d4580);
+    color: #e0efff; font-size: 15px; border-radius: 14px; padding: 14px;
+    box-shadow: 0 4px 20px rgba(24,95,165,0.35);
+  }
+  .btn-primary:active { opacity: 0.85; transform: scale(0.98); }
+
+  .btn-green {
+    background: #0f1e0d; border: 1px solid #1e4010; color: #5dca85;
+    border-radius: 14px; padding: 13px;
+  }
+  .btn-green:active { background: #162a12; }
+
+  .btn-start { background: #0d2a18; border: 1px solid #1a5030; color: #5dca85; }
+  .btn-stop  { background: #1e0c0c; border: 1px solid #4a1a1a; color: #f07070; }
+  .btn-snap  { background: #0d1a2e; border: 1px solid #1a3a5a; color: #64a8f4; }
+
+  /* ── STATUS ROW ── */
+  .status-row {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 10px; padding: 8px 12px;
+    background: #0c1520; border-radius: 10px; border: 0.5px solid #1a2a3a;
+  }
+  .status-text { font-size: 12px; color: #4a6a8a; }
+  .status-val {
+    font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .status-val.disconnected { color: #f07070; }
+  .status-val.connected    { color: #5dca85; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+  /* ── BT DOT ── */
+  .bt-dot { width: 8px; height: 8px; border-radius: 50%; background: #378ADD; flex-shrink: 0; }
+  .bt-dot.scanning { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(1.4)} }
+
+  /* ── COORD INPUTS ── */
+  .coord-row { display: flex; gap: 10px; }
+  .coord-field { flex: 1; }
+  .coord-label { font-size: 10px; color: #3a5a7a; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.6px; }
+  .coord-input {
+    width: 100%; background: #0c1520; border: 1.5px solid #1e3050;
+    border-radius: 10px; padding: 10px 12px; color: #c0d8f4;
+    font-size: 15px; outline: none; transition: border-color 0.2s;
+  }
+  .coord-input:focus { border-color: #378ADD; }
+  .coord-input::placeholder { color: #1a3050; }
+
+  .format-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #0a1828; border: 0.5px solid #1a3050; border-radius: 8px;
+    padding: 4px 10px; font-size: 11px; color: #3a6090; margin-top: 10px;
+  }
+  .format-chip code { color: #64b0f4; font-family: monospace; font-size: 12px; }
+
+  /* ── LOG ── */
+  .log-box {
+    background: #080d18; border: 0.5px solid #1a2a3a; border-radius: 10px;
+    padding: 10px 12px; height: 90px; overflow-y: auto; font-family: monospace;
+    font-size: 11px; color: #3a7a50;
+  }
+  .log-box::-webkit-scrollbar { display: none; }
+  .log-entry { margin-bottom: 2px; }
+  .log-entry.info  { color: #4a8ab0; }
+  .log-entry.ok    { color: #5dca85; }
+  .log-entry.error { color: #f07070; }
+  .log-entry.send  { color: #64b0f4; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1a2a3a; border: 1px solid #2a4a6a; border-radius: 20px;
+    padding: 8px 20px; font-size: 13px; color: #c0d8f4;
+    opacity: 0; transition: all 0.3s; z-index: 999; white-space: nowrap;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── BOTTOM NAV ── */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    display: flex; justify-content: space-around; align-items: center;
+    background: #0f1422; border-top: 0.5px solid #1a2a3a;
+    padding: 10px 0 16px; z-index: 100;
+  }
+  .nav-item {
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    cursor: pointer; padding: 4px 16px; min-width: 60px;
+  }
+  .nav-item .nav-icon { font-size: 18px; }
+  .nav-item .nav-label { font-size: 10px; color: #3a5a7a; }
+  .nav-item.active .nav-label { color: #378ADD; }
+  .nav-item.active-green .nav-label { color: #639922; }
+  .nav-bar { width: 20px; height: 2.5px; border-radius: 2px; margin-top: 1px; }
+  .nav-bar.blue  { background: #378ADD; }
+  .nav-bar.green { background: #639922; }
+
+  /* ── CAMERA SCREEN ── */
+  .rec-indicator { display: flex; align-items: center; gap: 5px; }
+  .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #e24b4a; }
+  .rec-dot.live { animation: blink 1.2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+  .rec-label { font-size: 10px; color: #e24b4a; font-weight: 600; }
+
+  .feed-container {
+    background: #080e18; border: 1px solid #1a3050; border-radius: 14px;
+    overflow: hidden; margin-bottom: 12px;
+  }
+  .feed-area {
+    height: 210px; position: relative;
+    display: flex; align-items: center; justify-content: center;
+    background: #060c14;
+  }
+  .feed-grid {
+    position: absolute; inset: 0; opacity: 0.06;
+    background-image: linear-gradient(#64b0f4 1px, transparent 1px),
+                      linear-gradient(90deg, #64b0f4 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .feed-crosshair {
+    position: absolute; width: 52px; height: 52px;
+    border: 1px solid #1a5a90; border-radius: 50%; pointer-events: none;
+  }
+  .feed-crosshair::before {
+    content:''; position:absolute; top:50%; left:-10px; right:-10px; height:1px; background:#1a5a90;
+  }
+  .feed-crosshair::after {
+    content:''; position:absolute; left:50%; top:-10px; bottom:-10px; width:1px; background:#1a5a90;
+  }
+  .feed-placeholder { color: #2a4a60; font-size: 13px; text-align: center; z-index: 1; }
+  .feed-ph-icon { font-size: 32px; display:block; margin-bottom:8px; }
+  #cam-iframe {
+    display: none; position: absolute; inset: 0;
+    width: 100%; height: 100%; border: none; background: #000;
+  }
+  .feed-meta {
+    padding: 8px 12px; display: flex; gap: 8px; align-items: center;
+    border-top: 0.5px solid #1a2a3a;
+  }
+  .meta-chip {
+    border-radius: 6px; padding: 3px 9px; font-size: 10px; font-weight: 600;
+    border: 0.5px solid transparent;
+  }
+  .chip-res  { background:#0a1828; border-color:#1a3050; color:#4a90c0; }
+  .chip-fmt  { background:#0a1e10; border-color:#1a4020; color:#3a8a50; }
+  .chip-stat { background:#1e0c0c; border-color:#4a1a1a; color:#e07070; }
+  .chip-stat.live { background:#0a1e10; border-color:#1a4020; color:#5dca85; }
+
+  .ip-row-wrap {
+    background: #0c1520; border: 0.5px solid #1a2a3a; border-radius: 12px;
+    padding: 10px 14px; margin-bottom: 12px;
+  }
+  .ip-label-small { font-size: 10px; color: #3a5a7a; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .ip-inline { display: flex; gap: 8px; }
+  #ip-input {
+    flex: 1; background: #080e1a; border: 1.5px solid #1a2a40; border-radius: 8px;
+    padding: 9px 10px; color: #7ab8f4; font-size: 12px; font-family: monospace; outline: none;
+    transition: border-color 0.2s;
+  }
+  #ip-input:focus { border-color: #3B6D11; }
+  .btn-update {
+    background: #0d2a18; border: 1px solid #1a4a28; border-radius: 8px;
+    padding: 9px 14px; color: #5dca85; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .btn-update:active { background: #162a12; }
+
+  .ctrl-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ctrl-row .btn { flex: 1; padding: 12px 6px; font-size: 12px; border-radius: 12px; }
+
+  .stats-card {
+    background: #0a1018; border: 0.5px solid #1a2a3a; border-radius: 12px;
+    padding: 10px 14px;
+  }
+  .stats-title { font-size: 10px; color: #3a5a7a; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-item { background: #060c14; border-radius: 8px; padding: 9px 12px; }
+  .stat-val { font-size: 18px; font-weight: 600; color: #c0d8f4; }
+  .stat-lbl { font-size: 10px; color: #3a5a7a; margin-top: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     SCREEN 1 — HOME
+══════════════════════════════════════════ -->
+<div class="screen active" id="screen-home">
+  <div class="status-bar">
+    <span class="time" id="clock">9:41</span>
+    <div class="icons"><span>📶</span><span>🔋</span></div>
+  </div>
+  <div class="top-bar blue-theme">
+    <div>
+      <div class="title">🤖 Robot Navigation</div>
+      <div class="subtitle">Main Control Screen</div>
+    </div>
+    <div class="badge">v1.0</div>
+  </div>
+  <div class="body-scroll">
+
+    <!-- Bluetooth Card -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-blue">🔵</div>
+        <div>
+          <div class="card-label">Bluetooth</div>
+          <div class="card-sublabel">Device pairing & connection</div>
+        </div>
+      </div>
+      <button class="btn btn-blue" id="bt-btn" onclick="toggleBluetooth()">
+        <div class="bt-dot" id="bt-dot"></div>
+        <span id="bt-btn-text">Connect Bluetooth</span>
+      </button>
+      <div class="status-row">
+        <span class="status-text">Connection status</span>
+        <span class="status-val disconnected" id="bt-status">
+          <span class="status-dot"></span>
+          <span id="bt-status-text">Not Connected ❌</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- Coordinates Card -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-purple">📍</div>
+        <div>
+          <div class="card-label">Target Coordinates</div>
+          <div class="card-sublabel">Set destination point</div>
+        </div>
+      </div>
+      <div class="coord-row">
+        <div class="coord-field">
+          <div class="coord-label">X Coordinate</div>
+          <input class="coord-input" id="x-input" type="number" placeholder="e.g. 120" inputmode="numeric">
+        </div>
+        <div class="coord-field">
+          <div class="coord-label">Y Coordinate</div>
+          <input class="coord-input" id="y-input" type="number" placeholder="e.g. 85" inputmode="numeric">
+        </div>
+      </div>
+      <div class="format-chip">Transmit format: <code>"X,Y"</code></div>
+    </div>
+
+    <!-- Log Card -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon icon-amber">📋</div>
+        <div>
+          <div class="card-label">Activity Log</div>
+          <div class="card-sublabel">Sent commands & responses</div>
+        </div>
+      </div>
+      <div class="log-box" id="log-box">
+        <div class="log-entry info">[ System ] Ready. Waiting for Bluetooth...</div>
+      </div>
+    </div>
+
+    <!-- Send Button -->
+    <button class="btn btn-primary" onclick="sendCoordinates()" style="margin-bottom:10px">
+      🚀 Send Coordinates
+    </button>
+
+    <!-- Open Camera Button -->
+    <button class="btn btn-green" onclick="openCamera()">
+      📷 &nbsp; Open Camera
+    </button>
+
+  </div>
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <div class="nav-item active" onclick="showScreen('home')">
+      <span class="nav-icon">🏠</span>
+      <div class="nav-bar blue"></div>
+      <span class="nav-label" style="color:#378ADD">Home</span>
+    </div>
+    <div class="nav-item" onclick="openCamera()">
+      <span class="nav-icon">📷</span>
+      <span class="nav-label">Camera</span>
+    </div>
+    <div class="nav-item" onclick="showToast('Settings coming soon')">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">Settings</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 2 — CAMERA
+══════════════════════════════════════════ -->
+<div class="screen" id="screen-camera">
+  <div class="status-bar">
+    <span class="time" id="clock2">9:41</span>
+    <div class="icons">
+      <div class="rec-indicator">
+        <div class="rec-dot" id="rec-dot"></div>
+        <span class="rec-label" id="rec-label">OFFLINE</span>
+      </div>
+    </div>
+  </div>
+  <div class="top-bar green-theme">
+    <div class="back-btn" onclick="showScreen('home')">←</div>
+    <div style="text-align:center">
+      <div class="title">📷 Live Camera Feed</div>
+      <div class="subtitle" style="color:#3a7a50">ESP32-CAM Stream</div>
+    </div>
+    <div class="badge green">CAM</div>
+  </div>
+  <div class="body-scroll">
+
+    <!-- Feed Area -->
+    <div class="feed-container">
+      <div class="feed-area" id="feed-area">
+        <div class="feed-grid"></div>
+        <div class="feed-crosshair"></div>
+        <div class="feed-placeholder" id="feed-placeholder">
+          <span class="feed-ph-icon">📡</span>
+          Stream not started<br>
+          <span style="font-size:11px;color:#1a3a50">Tap Start Stream to connect</span>
+        </div>
+        <iframe id="cam-iframe" allowfullscreen></iframe>
+      </div>
+      <div class="feed-meta">
+        <div class="meta-chip chip-res">640×480</div>
+        <div class="meta-chip chip-fmt">MJPEG</div>
+        <div class="meta-chip chip-stat" id="stream-status-chip">OFFLINE</div>
+      </div>
+    </div>
+
+    <!-- IP Input -->
+    <div class="ip-row-wrap">
+      <div class="ip-label-small">Camera IP Address / Stream URL</div>
+      <div class="ip-inline">
+        <input id="ip-input" value="http://192.168.4.1/stream" type="url" spellcheck="false">
+        <button class="btn-update" onclick="updateIP()">Update</button>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="ctrl-row">
+      <button class="btn btn-start" onclick="startStream()">▶ Start</button>
+      <button class="btn btn-stop"  onclick="stopStream()">■ Stop</button>
+      <button class="btn btn-snap"  onclick="takeSnapshot()">📸 Snap</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-card">
+      <div class="stats-title">Stream Stats</div>
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-val" id="stat-fps" style="color:#5dca85">-- fps</div>
+          <div class="stat-lbl">Frame rate</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="stat-lat" style="color:#64b0f4">-- ms</div>
+          <div class="stat-lbl">Latency</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="stat-bw">-- KB/s</div>
+          <div class="stat-lbl">Bandwidth</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-val" id="stat-ip" style="font-size:11px">192.168.4.1</div>
+          <div class="stat-lbl">IP Module</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Nav -->
+  <div class="bottom-nav">
+    <div class="nav-item" onclick="showScreen('home')">
+      <span class="nav-icon">🏠</span>
+      <span class="nav-label">Home</span>
+    </div>
+    <div class="nav-item active-green" onclick="showScreen('camera')">
+      <span class="nav-icon">📷</span>
+      <div class="nav-bar green"></div>
+      <span class="nav-label" style="color:#639922">Camera</span>
+    </div>
+    <div class="nav-item" onclick="showToast('Settings coming soon')">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">Settings</span>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────
+let btConnected = false;
+let streamActive = false;
+let statsInterval = null;
+let streamIP = 'http://192.168.4.1/stream';
+
+// ── CLOCK ──────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  const t = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  document.getElementById('clock').textContent = t;
+  document.getElementById('clock2').textContent = t;
+}
+updateClock();
+setInterval(updateClock, 10000);
+
+// ── SCREEN NAV ─────────────────────────────────────────
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+}
+function openCamera() { showScreen('camera'); }
+
+// ── TOAST ──────────────────────────────────────────────
+let toastTimeout;
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = (type === 'ok' ? '✅ ' : type === 'error' ? '❌ ' : 'ℹ️ ') + msg;
+  t.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── LOG ────────────────────────────────────────────────
+function addLog(msg, type) {
+  const box = document.getElementById('log-box');
+  const ts = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const el = document.createElement('div');
+  el.className = 'log-entry ' + (type || 'info');
+  el.textContent = '[' + ts + '] ' + msg;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── BLUETOOTH ──────────────────────────────────────────
+function toggleBluetooth() {
+  const btn = document.getElementById('bt-btn');
+  const dot = document.getElementById('bt-dot');
+  const statusEl = document.getElementById('bt-status');
+  const statusText = document.getElementById('bt-status-text');
+  const btnText = document.getElementById('bt-btn-text');
+
+  if (!btConnected) {
+    // Simulate scanning
+    dot.classList.add('scanning');
+    btnText.textContent = 'Scanning...';
+    btn.style.color = '#97C459';
+    addLog('Scanning for Bluetooth devices...', 'info');
+
+    setTimeout(() => {
+      btConnected = true;
+      dot.classList.remove('scanning');
+      dot.style.background = '#5dca85';
+      btnText.textContent = 'Disconnect';
+      btn.style.borderColor = '#1a5030';
+      btn.style.color = '#5dca85';
+      statusEl.className = 'status-val connected';
+      statusText.textContent = 'Connected ✅';
+      addLog('Connected to HC-05 (00:14:03:05:A2:31)', 'ok');
+      showToast('Bluetooth Connected', 'ok');
+    }, 1800);
+  } else {
+    btConnected = false;
+    dot.style.background = '#378ADD';
+    btnText.textContent = 'Connect Bluetooth';
+    btn.style.borderColor = '#1a5090';
+    btn.style.color = '#64b0f4';
+    statusEl.className = 'status-val disconnected';
+    statusText.textContent = 'Not Connected ❌';
+    addLog('Bluetooth disconnected.', 'error');
+    showToast('Bluetooth Disconnected');
+  }
+}
+
+// ── SEND COORDINATES ───────────────────────────────────
+function sendCoordinates() {
+  const x = document.getElementById('x-input').value.trim();
+  const y = document.getElementById('y-input').value.trim();
+
+  if (!x || !y) {
+    showToast('Enter both X and Y values', 'error');
+    addLog('ERROR: Missing X or Y coordinate.', 'error');
+    return;
+  }
+  if (isNaN(x) || isNaN(y)) {
+    showToast('X and Y must be numbers', 'error');
+    return;
+  }
+  if (!btConnected) {
+    showToast('Connect Bluetooth first', 'error');
+    addLog('ERROR: Bluetooth not connected.', 'error');
+    return;
+  }
+
+  const payload = x + ',' + y;
+  addLog('Sending → "' + payload + '"', 'send');
+  showToast('Sent: ' + payload, 'ok');
+
+  // In real app: BluetoothSerial.write(payload)
+  // For WebView integration with Android, use:
+  // Android.sendBluetooth(payload);  ← if using JavascriptInterface
+
+  setTimeout(() => {
+    addLog('ACK received from robot ✓', 'ok');
+  }, 600);
+}
+
+// ── CAMERA / STREAM ────────────────────────────────────
+function updateIP() {
+  const val = document.getElementById('ip-input').value.trim();
+  if (val) {
+    streamIP = val;
+    try {
+      const url = new URL(val);
+      document.getElementById('stat-ip').textContent = url.hostname;
+    } catch {
+      document.getElementById('stat-ip').textContent = val.substring(0, 12);
+    }
+    showToast('IP updated', 'ok');
+  }
+}
+
+function startStream() {
+  if (streamActive) return;
+  streamActive = true;
+
+  const iframe = document.getElementById('cam-iframe');
+  const placeholder = document.getElementById('feed-placeholder');
+  const chip = document.getElementById('stream-status-chip');
+  const recDot = document.getElementById('rec-dot');
+  const recLabel = document.getElementById('rec-label');
+
+  iframe.src = streamIP;
+  iframe.style.display = 'block';
+  placeholder.style.display = 'none';
+  chip.textContent = 'LIVE';
+  chip.className = 'meta-chip chip-stat live';
+  recDot.classList.add('live');
+  recLabel.textContent = 'LIVE';
+
+  showToast('Stream started', 'ok');
+
+  // Simulate stats
+  statsInterval = setInterval(() => {
+    document.getElementById('stat-fps').textContent = (20 + Math.floor(Math.random()*10)) + ' fps';
+    document.getElementById('stat-lat').textContent = (30 + Math.floor(Math.random()*40)) + ' ms';
+    document.getElementById('stat-bw').textContent  = (80 + Math.floor(Math.random()*40)) + ' KB/s';
+  }, 1000);
+}
+
+function stopStream() {
+  if (!streamActive) return;
+  streamActive = false;
+  clearInterval(statsInterval);
+
+  const iframe = document.getElementById('cam-iframe');
+  const placeholder = document.getElementById('feed-placeholder');
+  const chip = document.getElementById('stream-status-chip');
+  const recDot = document.getElementById('rec-dot');
+  const recLabel = document.getElementById('rec-label');
+
+  iframe.src = 'about:blank';
+  iframe.style.display = 'none';
+  placeholder.style.display = 'block';
+  chip.textContent = 'OFFLINE';
+  chip.className = 'meta-chip chip-stat';
+  recDot.classList.remove('live');
+  recLabel.textContent = 'OFFLINE';
+
+  document.getElementById('stat-fps').textContent = '-- fps';
+  document.getElementById('stat-lat').textContent = '-- ms';
+  document.getElementById('stat-bw').textContent  = '-- KB/s';
+  showToast('Stream stopped');
+}
+
+function takeSnapshot() {
+  if (!streamActive) { showToast('Start stream first', 'error'); return; }
+  showToast('Snapshot saved 📸', 'ok');
+}
+</script>
+</body>
+</html>
